@@ -325,3 +325,30 @@ class TestHTTP(unittest.TestCase):
                     expected.update(title="Ink", body="Line", kind="story",
                                     allowRemix=False, bio="")
                 self.assertEqual(payload, expected)
+
+
+class TestDraftPrivacy(unittest.TestCase):
+    draft = dict(artist="Synthetic", title="Draft", body="A synthetic line.")
+    
+    @patch.object(sdk, "_call")
+    def test_local_check_sends_nothing(self, call):
+        result = sdk.check_local(**self.draft)
+        self.assertIs(result["valid"], True)
+        self.assertIs(result["sent"], False)
+        self.assertIs(result["published"], False)
+        call.assert_not_called()
+    
+    @patch.object(sdk, "_call")
+    def test_invalid_local_check_sends_nothing(self, call):
+        for fields in (dict(body=" "), dict(title="x"*81), dict(kind="image")):
+            result = sdk.check_local(**dict(self.draft, **fields))
+            self.assertIs(result["valid"], False)
+            self.assertIs(result["sent"], False)
+            self.assertIs(result["published"], False)
+        call.assert_not_called()
+    
+    @patch.object(sdk, "_call")
+    def test_remote_check_only_uses_validation_route(self, call):
+        call.return_value = {"valid": True, "published": False}
+        self.assertIs(sdk.validate(**self.draft)["published"], False)
+        call.assert_called_once_with("/api/validate", dict(self.draft, kind="story"))
