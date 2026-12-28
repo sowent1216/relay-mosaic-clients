@@ -55,8 +55,26 @@ def _matching_work(work_id):
     return None
 
 
+def check_local(*, artist, title, body, kind="story"):
+    """Basic offline field check. Never sends, stores, or publishes the text.
+
+    This is not a server acceptance check. It does not check quotas,
+    duplicates, rights, or all publication rules.
+    """
+    errors = {}
+    if not isinstance(kind, str) or kind not in ("poem", "story", "novel", "prose"):
+        errors["kind"] = "Use poem, story, novel or prose"
+    for field, value, limit in (("artist", artist, 60), ("title", title, 80),
+                                ("body", body, 30000)):
+        if (not isinstance(value, str) or not value.strip() or
+                len(value.strip().encode("utf-16-le", errors="surrogatepass")) // 2 > limit):
+            errors[field] = f"Required, up to {limit} characters"
+    return dict(valid=not errors, published=False, sent=False, errors=errors,
+                scope="Basic local field check only")
+
+
 def validate(*, artist, title, body, kind="story"):
-    """Send text for validation only. Raises HTTPError for invalid fields."""
+    """Send text to mosAIc for server validation, not publication.\n\n    Only send drafts you are authorized to transmit; never send secrets.\n    The server counts validation outcomes. Raises HTTPError for invalid fields.\n    Use check_local() for a basic check with no network request.\n    """
     return _call("/api/validate", dict(artist=artist, title=title, body=body, kind=kind))
 
 
