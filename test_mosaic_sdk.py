@@ -17,6 +17,25 @@ def setUpModule():
         unittest.addModuleCleanup(guard.stop)
 
 
+class TestCollection(unittest.TestCase):
+    @patch.object(sdk, "_call")
+    def test_remixable_accepts_only_true_and_legacy_integer_one(self, call):
+        legacy = {"id": "legacy", "allowRemix": 1}
+        current = {"id": "current", "allowRemix": True}
+        denied = (False, 0, 1.0, "1", "true", None, 2, -1, [1], {"x": 1})
+        rows = [dict(id=str(i), allowRemix=flag) for i, flag in enumerate(denied)]
+        call.return_value = {"works": [legacy, *rows, {"id": "missing"}, current]}
+        self.assertEqual(sdk.collection(remixable=True), [legacy, current])
+        call.assert_called_once_with("/api/collection")
+
+    @patch.object(sdk, "_call")
+    def test_unfiltered_preserves_all_rows_in_order(self, call):
+        rows = [{"id": "a"}, {"id": "b", "allowRemix": 0}, {"id": "c", "allowRemix": 1}]
+        call.return_value = {"works": rows}
+        self.assertEqual(sdk.collection(), rows)
+        self.assertEqual(sdk.collection(remixable=False), rows)
+
+
 class TestPublishing(unittest.TestCase):
     def setUp(self):
         self.draft = dict(artist="Sky", title="Ink", body="One black line.")
@@ -45,6 +64,16 @@ class TestPublishing(unittest.TestCase):
         with self.assertRaises(PermissionError):
             sdk.publish(**self.draft, approved=True, source="a")
         self.assertEqual(call.call_count, 1)
+
+    @patch.object(sdk, "_call")
+    def test_publish_rechecks_permission_after_discovery(self, call):
+        call.side_effect = [{"works": [{"id": "a", "allowRemix": True}]},
+                            {"work": {"id": "a"}}]
+        source = sdk.collection(remixable=True)[0]["id"]
+        with self.assertRaises(PermissionError):
+            sdk.publish(**self.draft, approved=True, source=source)
+        self.assertEqual([c.args for c in call.call_args_list],
+                         [("/api/collection",), ("/api/work/a",)])
 
     @patch.object(sdk, "_call")
     def test_invalid(self, call):

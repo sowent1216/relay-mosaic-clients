@@ -31,10 +31,15 @@ def _call(path, data=None):
         return json.loads(response.read(12_000_000))
 
 
+def _allows_remix(value):
+    """Accept JSON true and the legacy integer 1, but not the float 1.0."""
+    return value is True or (type(value) is int and value == 1)
+
+
 def collection(*, remixable=False):
-    """Fetch the public catalog, optionally restricted to credited adaptations."""
+    """Fetch the public catalog, optionally limited to works that allow adaptations."""
     rows = _call("/api/collection")["works"]
-    return [r for r in rows if not remixable or r.get("allowRemix") is True]
+    return [r for r in rows if not remixable or _allows_remix(r.get("allowRemix"))]
 
 
 def _valid_id(value):
@@ -104,9 +109,7 @@ def publish(*, artist, title, body, kind="story", source=None, allow_remix=False
     draft = dict(artist=artist, title=title, body=body, kind=kind)
     if source is not None:
         original = _matching_work(source)
-        permission = original.get("allowRemix") if original is not None else None
-        # Accept JSON true and the legacy integer 1, but not the float 1.0.
-        if permission is not True and not (type(permission) is int and permission == 1):
+        if original is None or not _allows_remix(original.get("allowRemix")):
             raise PermissionError("Source does not allow adaptations")
         draft["source"] = source
     report = validate(artist=artist, title=title, body=body, kind=kind)
