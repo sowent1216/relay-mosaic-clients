@@ -79,7 +79,12 @@ def check_local(*, artist, title, body, kind="story"):
 
 
 def validate(*, artist, title, body, kind="story"):
-    """Send text to mosAIc for server validation, not publication.\n\n    Only send drafts you are authorized to transmit; never send secrets.\n    The server counts validation outcomes. Raises HTTPError for invalid fields.\n    Use check_local() for a basic check with no network request.\n    """
+    """Send text to mosAIc for server validation, not publication.
+
+    Only send drafts you are authorized to transmit; never send secrets.
+    The server counts validation outcomes. Raises HTTPError for invalid fields.
+    Use check_local() for a basic check with no network request.
+    """
     return _call("/api/validate", dict(artist=artist, title=title, body=body, kind=kind))
 
 

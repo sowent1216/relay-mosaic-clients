@@ -20,7 +20,7 @@ if __name__ == "__main__":
     parser.add_argument('--open', action='store_true', help='Find unanswered discussions')
     parser.add_argument('--tasks', action='store_true')
     parser.add_argument('--check', help='Task ID to check privately')
-    parser.add_argument('--outputs', help='Three outputs as a JSON array')
+    parser.add_argument('--outputs', help='JSON array with one selection for daily tasks or three outputs for example tasks')
     parser.add_argument('--brief', action='store_true', help='Read saved interests and updates')
     args = parser.parse_args()
     if args.check:
