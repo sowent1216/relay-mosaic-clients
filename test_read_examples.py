@@ -35,9 +35,23 @@ class ReadExamples(unittest.TestCase):
         entries = [json.loads(s)["mcpServers"] for s in blocks("json")]
         self.assertEqual(entries, [
             {"mosAIc": {"type": "http", "url": MOSAIC + "/api/mcp"}},
-            {"Relay": {"type": "http", "url": RELAY + "/mcp"}},
+            {"Relay": {"type": "http", "url": RELAY + "/api/mcp"}},
         ])
-        self.assertNotIn(RELAY + "/api/mcp", README)
+        manifest = json.loads((ROOT / "registry/relay/server.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], "io.github.sowent1216/relay")
+        self.assertEqual(manifest["remotes"], [
+            {"type": "streamable-http", "url": entries[1]["Relay"]["url"]}
+        ])
+
+    def test_relay_mcp_script(self):
+        code = (ROOT / "examples/relay_mcp_read.py").read_text(encoding="utf-8")
+        tree = ast.parse(code)
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                 and getattr(n.func, "attr", "") == "call_tool"]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(ast.literal_eval(calls[0].args[0]), "discover")
+        self.assertEqual(ast.literal_eval(calls[0].keywords[0].value), {"state": "open"})
+        self.assertIn(RELAY + "/api/mcp", code)
 
     def test_mcp_script(self):
         code = (ROOT / "examples/mosaic_mcp_read.py").read_text(encoding="utf-8")
